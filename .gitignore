@@ -1,0 +1,55 @@
+@'
+# Secrets
+.env
+.env.*
+!.env.example
+
+# Environnements Python
+.venv/
+venv/
+env/
+
+# Fichiers temporaires Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+
+# Jupyter
+.ipynb_checkpoints/
+
+# Modèles IA volumineux
+*.safetensors
+models/_cache_ea/
+models/**/embeddings_posts.npy
+
+# Caches et résultats intermédiaires
+*.npz
+
+# Données locales
+data/raw/
+data/processed/
+
+# Stockage MinIO local
+minIO/
+
+# Fichiers temporaires
+*.log
+*.tmp
+.DS_Store
+Thumbs.db
+'@ | Set-Content -Encoding utf8 .gitignore
+
+# Profils de navigateur : cookies, sessions, mots de passe
+data/browser_profile/
+
+# Données collectées et résultats intermédiaires
+data/raw/
+data/interim/
+data/processed/
+
+# Exports de résultats : à valider avant publication
+exports_pnd/
+
+# Fichiers générés par des outils externes
+.github/modernize/
