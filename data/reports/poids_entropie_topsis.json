@@ -1,0 +1,14 @@
+{
+  "methode": "Entropie-TOPSIS (Python)",
+  "perimetre": "AE candidats actifs (53)",
+  "source_sentiment": "comments_fr_clean uniquement (sentiment_ae_64)",
+  "poids_entropie": {
+    "nb_publications_pertinentes": 0.128874,
+    "score_semantique_moy": 0.000167,
+    "total_likes": 0.216155,
+    "total_commentaires_bruts": 0.218414,
+    "total_partages": 0.198754,
+    "nb_commentaires_analyses": 0.138007,
+    "part_negative_comm": 0.09963
+  }
+}

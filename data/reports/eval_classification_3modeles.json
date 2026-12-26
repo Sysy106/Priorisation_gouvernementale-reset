@@ -1,0 +1,77 @@
+[
+  {
+    "modele": "CLS::e5 (intfloat/multilingual-e5-large)",
+    "f1": 0.5981,
+    "f1_macro": 0.7273,
+    "accuracy": 0.7886,
+    "auc_roc": 0.834,
+    "seuil_clf_opt": 0.55,
+    "confusion_matrix": [
+      [
+        1365,
+        256
+      ],
+      [
+        201,
+        340
+      ]
+    ],
+    "cle": "e5",
+    "seuil_effectif": 0.7729,
+    "mode_seuil": "hybride_q75",
+    "nb_pertinents": 541,
+    "nb_ae_couverts": 43,
+    "sim_moyenne": 0.8126,
+    "kw_moyenne": 0.1629
+  },
+  {
+    "modele": "CLS::bge (BAAI/bge-m3)",
+    "f1": 0.7013,
+    "f1_macro": 0.749,
+    "accuracy": 0.7581,
+    "auc_roc": 0.842,
+    "seuil_clf_opt": 0.54,
+    "confusion_matrix": [
+      [
+        1025,
+        246
+      ],
+      [
+        277,
+        614
+      ]
+    ],
+    "cle": "bge",
+    "seuil_effectif": 0.45,
+    "mode_seuil": "hybride_fixe",
+    "nb_pertinents": 891,
+    "nb_ae_couverts": 51,
+    "sim_moyenne": 0.467,
+    "kw_moyenne": 0.1536
+  },
+  {
+    "modele": "CLS::paraphrase (sentence-transformers/paraphrase-multilingual-mpnet-base-v2)",
+    "f1": 0.8734,
+    "f1_macro": 0.819,
+    "accuracy": 0.8353,
+    "auc_roc": 0.9105,
+    "seuil_clf_opt": 0.44,
+    "confusion_matrix": [
+      [
+        578,
+        165
+      ],
+      [
+        191,
+        1228
+      ]
+    ],
+    "cle": "paraphrase",
+    "seuil_effectif": 0.45,
+    "mode_seuil": "hybride_fixe",
+    "nb_pertinents": 1419,
+    "nb_ae_couverts": 53,
+    "sim_moyenne": 0.5333,
+    "kw_moyenne": 0.1394
+  }
+]

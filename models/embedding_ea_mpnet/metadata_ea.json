@@ -1,0 +1,46 @@
+{
+  "modele_retenu": "sentence-transformers/paraphrase-multilingual-mpnet-base-v2",
+  "cle": "mpnet",
+  "mode_cible_cv": "mediane_consensus_3modeles (0.5679)",
+  "resultats_cv": [
+    {
+      "cle": "mpnet",
+      "modele": "sentence-transformers/paraphrase-multilingual-mpnet-base-v2",
+      "f1_macro": 0.8586,
+      "f1_macro_std": 0.0262,
+      "rappel": 0.8586,
+      "rappel_std": 0.0262,
+      "accuracy": 0.8586,
+      "accuracy_std": 0.0262,
+      "auc_roc": 0.9375,
+      "auc_roc_std": 0.0142,
+      "sim_moy": 0.4849
+    },
+    {
+      "cle": "bge",
+      "modele": "BAAI/bge-m3",
+      "f1_macro": 0.8344,
+      "f1_macro_std": 0.0187,
+      "rappel": 0.8345,
+      "rappel_std": 0.0187,
+      "accuracy": 0.8345,
+      "accuracy_std": 0.0187,
+      "auc_roc": 0.9195,
+      "auc_roc_std": 0.0135,
+      "sim_moy": 0.4087
+    },
+    {
+      "cle": "e5",
+      "modele": "intfloat/multilingual-e5-large",
+      "f1_macro": 0.8194,
+      "f1_macro_std": 0.0096,
+      "rappel": 0.8195,
+      "rappel_std": 0.0096,
+      "accuracy": 0.8195,
+      "accuracy_std": 0.0096,
+      "auc_roc": 0.9039,
+      "auc_roc_std": 0.0153,
+      "sim_moy": 0.8034
+    }
+  ]
+}

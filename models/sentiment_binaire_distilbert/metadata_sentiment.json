@@ -1,0 +1,47 @@
+{
+  "modele_retenu": "lxyuan/distilbert-base-multilingual-cased-sentiments-student",
+  "cle": "distilbert",
+  "classes": [
+    "NEGATIF",
+    "POSITIF"
+  ],
+  "mode_cible_cv": "consensus_binaire_strict_3modeles",
+  "resultats_cv": [
+    {
+      "cle": "distilbert",
+      "modele": "lxyuan/distilbert-base-multilingual-cased-sentiments-student",
+      "f1_macro": 0.9923,
+      "f1_macro_std": 0.0172,
+      "rappel": 0.9959,
+      "rappel_std": 0.0091,
+      "accuracy": 0.9964,
+      "accuracy_std": 0.008,
+      "auc_roc": 1.0,
+      "auc_roc_std": 0.0
+    },
+    {
+      "cle": "tabularis",
+      "modele": "tabularisai/multilingual-sentiment-analysis",
+      "f1_macro": 0.976,
+      "f1_macro_std": 0.0166,
+      "rappel": 0.9878,
+      "rappel_std": 0.0085,
+      "accuracy": 0.9892,
+      "accuracy_std": 0.0075,
+      "auc_roc": 0.9999,
+      "auc_roc_std": 0.0003
+    },
+    {
+      "cle": "cardiff",
+      "modele": "cardiffnlp/twitter-xlm-roberta-base-sentiment",
+      "f1_macro": 0.9033,
+      "f1_macro_std": 0.022,
+      "rappel": 0.9448,
+      "rappel_std": 0.0136,
+      "accuracy": 0.9515,
+      "accuracy_std": 0.012,
+      "auc_roc": 0.9992,
+      "auc_roc_std": 0.0014
+    }
+  ]
+}

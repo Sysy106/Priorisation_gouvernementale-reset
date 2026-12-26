@@ -1,0 +1,287 @@
+import os
+from pathlib import Path
+from urllib.parse import quote_plus
+
+import pandas as pd
+import plotly.express as px
+import streamlit as st
+from sqlalchemy import create_engine, text
+
+ROOT = Path(__file__).resolve().parent.parent
+env_path = ROOT / ".env"
+if env_path.exists():
+    for line in env_path.read_text(encoding="utf-8", errors="ignore").splitlines():
+        if "=" in line and not line.strip().startswith("#"):
+            k, v = line.split("=", 1)
+            os.environ.setdefault(k.strip(), v.strip().strip('"').strip("'"))
+
+st.set_page_config(
+    page_title="PND 2026-2030 / Veille e t priorisation",
+    page_icon="",
+    layout="wide",
+    initial_sidebar_state="expanded",
+)
+
+st.markdown(
+    """
+    <style>
+      .block-container {padding-top: 1.05rem; padding-bottom: 2rem;}
+      [data-testid="stMetricValue"] {font-size: 1.38rem; font-weight: 700;}
+      .hero {
+        background: linear-gradient(135deg, #0F2C59 0%, #1B4F72 100%);
+        color: #FFFFFF; padding: 1.1rem 1.35rem; border-radius: 10px; margin-bottom: 0.9rem;
+      }
+      .hero h1 {margin: 0 0 0.25rem 0; font-size: 1.35rem; color: #FFFFFF;}
+      .hero p {margin: 0; font-size: 0.9rem; opacity: 0.92;}
+      .alert-box {
+        background: #FDEDEC; border-left: 5px solid #C0392B;
+        padding: 0.65rem 0.95rem; border-radius: 6px; margin-bottom: 0.75rem; color: #78281F;
+      }
+    </style>
+    """,
+    unsafe_allow_html=True,
+)
+
+ONGLES = [
+    "1. Candidats",
+    "2. Candidats + Sentiments + Score TOPSIS",
+    "3. Top 25 / Sentiments / Score",
+    "4. Alertes / Orientation Veille",
+]
+
+
+def _engine():
+    url = os.getenv("DATABASE_URL") or (
+        f"postgresql+psycopg2://{os.getenv('POSTGRES_USER', 'postgres')}:"
+        f"{quote_plus(os.getenv('POSTGRES_PASSWORD', ''))}@"
+        f"{os.getenv('POSTGRES_HOST', 'localhost')}:{os.getenv('POSTGRES_PORT', '5432')}/"
+        f"{os.getenv('POSTGRES_DB', 'priorisation_pnd')}"
+    )
+    return create_engine(url, pool_pre_ping=True)
+
+
+def _num(df: pd.DataFrame, col: str, default: float = 0.0) -> pd.Series:
+    if df is None or df.empty:
+        return pd.Series(dtype="float64")
+    if col in df.columns:
+        return pd.to_numeric(df[col], errors="coerce").fillna(default)
+    return pd.Series(default, index=df.index, dtype="float64")
+
+
+def _sentiment_strict(df: pd.DataFrame) -> pd.Series:
+    if df is None or df.empty:
+        return pd.Series(dtype="str")
+    for col in ("sentiment_dominant", "sentiment_majoritaire", "polarite_dominante"):
+        if col in df.columns and not df[col].dropna().empty:
+            return df[col].fillna("Negatif").astype(str).str.strip().replace({"Mixte": "Negatif", "MIXTE": "Negatif"})
+    if {"nb_neg", "nb_pos"}.issubset(df.columns):
+        neg = _num(df, "nb_neg")
+        pos = _num(df, "nb_pos")
+        return pd.Series(["Negatif" if n >= p else "Positif" for n, p in zip(neg, pos)], index=df.index)
+    neg_adj = _num(df, "taux_negativite_ajuste")
+    return neg_adj.apply(lambda x: "Negatif" if x >= 0.5 else "Positif")
+
+
+@st.cache_data(ttl=30)
+def charger_donnees():
+    sources = {}
+    posts = comms = top25 = pd.DataFrame()
+    with _engine().connect() as conn:
+        for key, sql, order in [
+            ("top25", "SELECT * FROM public.priorisation_pnd_final", " ORDER BY rang ASC"),
+            ("posts", "SELECT * FROM public.posts_ea_classified", ""),
+            ("comms", "SELECT * FROM public.comments_sentiment_ea", ""),
+        ]:
+            try:
+                df = pd.read_sql(text(sql + order), conn)
+                sources[key] = f"{len(df)} lignes"
+                if key == "top25":
+                    top25 = df
+                elif key == "posts":
+                    posts = df
+                else:
+                    comms = df
+            except Exception as exc:
+                sources[key] = f"erreur: {exc}"
+    return posts, comms, top25, sources
+
+
+df_posts, df_comms, df_top25, sources = charger_donnees()
+if df_top25.empty and df_posts.empty:
+    st.error("Aucune table exploitable dans PostgreSQL.")
+    st.stop()
+
+top25 = df_top25.copy()
+if not top25.empty:
+    top25["rang"] = _num(top25, "rang", 999).astype(int)
+    top25["sentiment_dominant"] = _sentiment_strict(top25)
+    if "niveau_alerte_veille" not in top25.columns:
+        top25["niveau_alerte_veille"] = top25["niveau_alerte"] if "niveau_alerte" in top25.columns else "VEILLE_VERTE"
+    top25["niveau_alerte_veille"] = top25["niveau_alerte_veille"].fillna("VEILLE_VERTE").astype(str).str.upper()
+
+# Construction des EA candidats (61 EA uniques issus de posts_ea_classified)
+if not df_posts.empty and "ea_code" in df_posts.columns:
+    agg_spec = {}
+    if "postId" in df_posts.columns:
+        agg_spec["nb_publications"] = ("postId", "count")
+    else:
+        agg_spec["nb_publications"] = ("ea_code", "size")
+    if "comments_count" in df_posts.columns:
+        agg_spec["nb_comm_posts"] = ("comments_count", lambda s: pd.to_numeric(s, errors="coerce").fillna(0).sum())
+    if "likes" in df_posts.columns:
+        agg_spec["nb_likes"] = ("likes", lambda s: pd.to_numeric(s, errors="coerce").fillna(0).sum())
+    if "shares" in df_posts.columns:
+        agg_spec["nb_partages"] = ("shares", lambda s: pd.to_numeric(s, errors="coerce").fillna(0).sum())
+
+    cand_ea = df_posts.dropna(subset=["ea_code"]).groupby("ea_code", as_index=False).agg(**agg_spec)
+    if not top25.empty and "ea_code" in top25.columns:
+        extra_cols = [
+            c for c in [
+                "ea_code", "ea_intitule", "programme", "pilier", "rang",
+                "nb_comm_analyses", "commentaires_normalises", "likes_normalises", "partages_normalises",
+                "taux_negativite_ajuste", "taux_negativite_eb", "fiabilite_statistique",
+                "sentiment_dominant", "score_topsis", "score_entropie_topsis", "score_final",
+                "niveau_alerte_veille", "type_signal_veille", "orientation_action_veille",
+            ]
+            if c in top25.columns
+        ]
+        cand_ea = cand_ea.merge(top25[extra_cols], on="ea_code", how="left")
+else:
+    cand_ea = top25.copy()
+
+if not cand_ea.empty:
+    if "nb_comm_analyses" in cand_ea.columns:
+        cand_ea["nb_commentaires"] = _num(cand_ea, "nb_comm_analyses")
+    elif "nb_comm_posts" in cand_ea.columns:
+        cand_ea["nb_commentaires"] = _num(cand_ea, "nb_comm_posts")
+    else:
+        cand_ea["nb_commentaires"] = 0
+    cand_ea["sentiment_dominant"] = _sentiment_strict(cand_ea)
+    if "score_topsis" not in cand_ea.columns:
+        for src in ("score_entropie_topsis", "score_final"):
+            if src in cand_ea.columns:
+                cand_ea["score_topsis"] = cand_ea[src]
+                break
+
+st.sidebar.title("Filtres PND 2026-2030")
+if st.sidebar.button("Actualiser / Vider le cache", width="stretch"):
+    st.cache_data.clear()
+    st.rerun()
+
+with st.sidebar.expander("Tables PostgreSQL", expanded=True):
+    for k, v in sources.items():
+        st.caption(f"{k} : {v}")
+
+st.markdown(
+    """
+    <div class="hero">
+      <h1>Analyse de sentiment pour la priorisation automatique des sujets d'interet gouvernemental a partir des reseaux sociaux : cas sur Facebook e t le Programme National de Developpement (PND) 2026-2030</h1>
+      <p>Parcours consecutif : 1. Candidats -> 2. Candidats + Sentiments + Score TOPSIS -> 3. Top 25 / Sentiments / Score -> 4. Alertes</p>
+    </div>
+    """,
+    unsafe_allow_html=True,
+)
+
+total_posts_env = int(os.getenv("TOTAL_POSTS_BRUTS", "0") or 0)
+pub_ret = len(df_posts) if not df_posts.empty else int(_num(cand_ea, "nb_publications").sum())
+pub_lbl = f"{pub_ret:,} / {total_posts_env:,}" if total_posts_env > 0 else f"{pub_ret:,}"
+
+total_comm_env = int(os.getenv("TOTAL_COMM_BRUTS", "0") or 0)
+comm_ret = len(df_comms) if not df_comms.empty else int(_num(cand_ea, "nb_commentaires").sum())
+comm_lbl = f"{comm_ret:,} / {total_comm_env:,}" if total_comm_env > 0 else f"{comm_ret:,}"
+
+nb_cand = int(cand_ea["ea_code"].nunique()) if (not cand_ea.empty and "ea_code" in cand_ea.columns) else len(cand_ea)
+nb_rouges = int((top25["niveau_alerte_veille"] == "ALERTE_ROUGE").sum()) if not top25.empty else 0
+
+c1, c2, c3, c4, c5 = st.columns(5)
+c1.metric("Total publications (ref.)", f"{total_posts_env:,}" if total_posts_env > 0 else "N/A")
+c2.metric("Publications exploitables", pub_lbl)
+c3.metric("Commentaires exploitables", comm_lbl)
+c4.metric("EA candidats", f"{nb_cand} / 64")
+c5.metric("Alertes rouges (Top 25)", f"{nb_rouges}")
+
+if nb_rouges > 0:
+    codes_r = ", ".join(top25.loc[top25["niveau_alerte_veille"] == "ALERTE_ROUGE", "ea_code"].astype(str).tolist())
+    st.markdown(
+        f"<div class='alert-box'><strong>Action rapide recommandee :</strong> {nb_rouges} alerte(s) rouge(s) ({codes_r}).</div>",
+        unsafe_allow_html=True,
+    )
+
+if "onglet_idx" not in st.session_state:
+    st.session_state.onglet_idx = 0
+
+st.session_state.onglet_idx = st.radio(
+    "Parcours consecutif",
+    options=list(range(len(ONGLES))),
+    format_func=lambda i: ONGLES[i],
+    index=st.session_state.onglet_idx,
+    horizontal=True,
+)
+idx = st.session_state.onglet_idx
+
+nav_l, nav_m, nav_r = st.columns([1, 4, 1])
+with nav_l:
+    if st.button("<- Onglet precedent", disabled=(idx == 0), width="stretch"):
+        st.session_state.onglet_idx = max(0, idx - 1)
+        st.rerun()
+with nav_m:
+    st.caption(f"Etape {idx + 1} / {len(ONGLES)} : **{ONGLES[idx]}**")
+with nav_r:
+    if st.button("Onglet suivant ->", disabled=(idx == len(ONGLES) - 1), width="stretch"):
+        st.session_state.onglet_idx = min(len(ONGLES) - 1, idx + 1)
+        st.rerun()
+
+st.divider()
+
+if idx == 0:
+    cols_1 = [c for c in ["ea_code", "ea_intitule", "nb_publications", "nb_commentaires"] if c in cand_ea.columns]
+    vue_1 = cand_ea.sort_values("nb_publications", ascending=False)[cols_1] if cols_1 else cand_ea
+    st.dataframe(vue_1, width="stretch", hide_index=True, height=440)
+    st.download_button("Exporter candidats (CSV)", vue_1.to_csv(index=False).encode("utf-8-sig"), "candidats_61.csv", "text/csv")
+
+elif idx == 1:
+    cols_2 = [
+        c for c in [
+            "ea_code", "ea_intitule", "nb_publications", "nb_commentaires", "nb_likes", "nb_partages",
+            "sentiment_dominant", "commentaires_normalises", "likes_normalises", "partages_normalises",
+            "taux_negativite_eb", "taux_negativite_ajuste", "fiabilite_statistique", "score_topsis", "score_final",
+        ]
+        if c in cand_ea.columns
+    ]
+    vue_2 = cand_ea[cols_2] if cols_2 else cand_ea
+    st.dataframe(vue_2, width="stretch", hide_index=True, height=440)
+    st.download_button("Exporter candidats + sentiments + TOPSIS (CSV)", vue_2.to_csv(index=False).encode("utf-8-sig"), "candidats_sentiments_topsis.csv", "text/csv")
+
+elif idx == 2:
+    score_col = "score_final" if "score_final" in top25.columns else ("score_topsis" if "score_topsis" in top25.columns else None)
+    col_l, col_r = st.columns([1.0, 1.35])
+    with col_l:
+        st.plotly_chart(px.pie(top25, names="sentiment_dominant", title="Sentiment dominant (Top 25)"), width="stretch")
+    with col_r:
+        if score_col:
+            st.plotly_chart(
+                px.bar(top25.sort_values(score_col, ascending=True), x=score_col, y="ea_code", color="sentiment_dominant", orientation="h", title="Top 25 / Sentiment / Score"),
+                width="stretch",
+            )
+    cols_3 = [
+        c for c in [
+            "rang", "ea_code", "ea_intitule", "programme", "pilier",
+            "nb_publications", "nb_comm_analyses", "nb_likes", "nb_partages",
+            "sentiment_dominant", "taux_negativite_eb", "taux_negativite_ajuste",
+            "fiabilite_statistique", "score_topsis", "score_final",
+        ]
+        if c in top25.columns
+    ]
+    vue_3 = top25.sort_values("rang")[cols_3] if cols_3 else top25
+    st.dataframe(vue_3, width="stretch", hide_index=True, height=390)
+    st.download_button("Exporter Top 25 (CSV)", vue_3.to_csv(index=False).encode("utf-8-sig"), "top25_sentiments_score.csv", "text/csv")
+
+else:
+    st.plotly_chart(
+        px.histogram(top25, x="niveau_alerte_veille", color="sentiment_dominant", barmode="group", title="Alertes veille Top 25"),
+        width="stretch",
+    )
+    cols_4 = [c for c in ["rang", "ea_code", "ea_intitule", "programme", "pilier", "niveau_alerte_veille", "type_signal_veille", "orientation_action_veille"] if c in top25.columns]
+    vue_4 = top25.sort_values("rang")[cols_4] if cols_4 else top25
+    st.dataframe(vue_4, width="stretch", hide_index=True, height=400)
+    st.download_button("Exporter alertes Top 25 (CSV)", vue_4.to_csv(index=False).encode("utf-8-sig"), "alertes_top25.csv", "text/csv")

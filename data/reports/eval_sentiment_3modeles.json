@@ -1,0 +1,92 @@
+[
+  {
+    "cle": "cardiffnlp",
+    "modele_hf": "cardiffnlp/twitter-xlm-roberta-base-sentiment",
+    "duree_s": 58.8,
+    "comm_f1": 0.914,
+    "comm_f1_macro": 0.7017,
+    "comm_accuracy": 0.8528,
+    "comm_auc": 0.8784,
+    "seuil_opt": 0.39,
+    "comm_sent_moy": 0.5412,
+    "oof_comm": {
+      "modele": "SENT_COMM::cardiffnlp",
+      "n_eval": 326,
+      "f1": 0.914,
+      "f1_macro": 0.7017,
+      "accuracy": 0.8528,
+      "auc_roc": 0.8784,
+      "seuil_opt": 0.39,
+      "confusion_matrix": [
+        [
+          23,
+          10
+        ],
+        [
+          38,
+          255
+        ]
+      ]
+    }
+  },
+  {
+    "cle": "tabularisai",
+    "modele_hf": "tabularisai/multilingual-sentiment-analysis",
+    "duree_s": 29.4,
+    "comm_f1": 0.9113,
+    "comm_f1_macro": 0.6245,
+    "comm_accuracy": 0.8436,
+    "comm_auc": 0.6984,
+    "seuil_opt": 0.34,
+    "comm_sent_moy": 0.1789,
+    "oof_comm": {
+      "modele": "SENT_COMM::tabularisai",
+      "n_eval": 326,
+      "f1": 0.9113,
+      "f1_macro": 0.6245,
+      "accuracy": 0.8436,
+      "auc_roc": 0.6984,
+      "seuil_opt": 0.34,
+      "confusion_matrix": [
+        [
+          13,
+          20
+        ],
+        [
+          31,
+          262
+        ]
+      ]
+    }
+  },
+  {
+    "cle": "nlptown",
+    "modele_hf": "nlptown/bert-base-multilingual-uncased-sentiment",
+    "duree_s": 54.6,
+    "comm_f1": 0.9257,
+    "comm_f1_macro": 0.6683,
+    "comm_accuracy": 0.8681,
+    "comm_auc": 0.817,
+    "seuil_opt": 0.27,
+    "comm_sent_moy": 0.5048,
+    "oof_comm": {
+      "modele": "SENT_COMM::nlptown",
+      "n_eval": 326,
+      "f1": 0.9257,
+      "f1_macro": 0.6683,
+      "accuracy": 0.8681,
+      "auc_roc": 0.817,
+      "seuil_opt": 0.27,
+      "confusion_matrix": [
+        [
+          15,
+          18
+        ],
+        [
+          25,
+          268
+        ]
+      ]
+    }
+  }
+]

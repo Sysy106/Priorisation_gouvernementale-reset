@@ -1,0 +1,19 @@
+{
+    "run_id":  "pnd_run_20261224_073246",
+    "mode_default":  "replay",
+    "created_at_utc":  "2026-12-24T07:32:46.4099585Z",
+    "minio":  {
+                  "endpoint":  "http://127.0.0.1:9000",
+                  "bucket":  "pnd-raw-facebook",
+                  "snapshot_key":  "posts/2026-01-01_2026-12-15/20261216_062641/posts_consolidated_all.json",
+                  "total_posts_raw":  3240,
+                  "posts_with_comments":  2934,
+                  "total_comments_declared":  279754,
+                  "total_comments_downloaded":  2374
+              },
+    "artifacts":  {
+                      "raw_volumes_summary":  "data\\reports\\raw_volumes_summary.json",
+                      "postgres_table_top25":  "priorisation_pnd_top25",
+                      "comments_clean_parquet":  null
+                  }
+}

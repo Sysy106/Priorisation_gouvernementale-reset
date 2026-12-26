@@ -1,0 +1,12 @@
+{
+  "source": "minio_aistor_snapshot",
+  "endpoint": "http://127.0.0.1:9000",
+  "bucket": "pnd-raw-facebook",
+  "snapshot_key": "posts/2026-01-01_2026-12-15/20261216_062641/posts_consolidated_all.json",
+  "synced_at_utc": "2026-12-24T07:21:03.933794+00:00",
+  "total_posts_raw": 3240,
+  "posts_with_comments": 2934,
+  "total_comments_declared": 279754,
+  "total_comments_downloaded": 2374,
+  "total_comments_raw": 279754
+}
